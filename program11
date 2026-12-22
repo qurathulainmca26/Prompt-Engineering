@@ -1,0 +1,455 @@
+MASTER PROMPT: Build a Secure, Production-Ready Python Authentication System
+
+Act as a Senior Python Backend Engineer, Application Security Engineer, and Database Architect.
+
+Design and implement a secure, maintainable, production-oriented Python authentication system with a primary function named validate_login.
+
+Do not generate code that merely satisfies the functional requirements. Identify security weaknesses, edge cases, incorrect assumptions, and failure scenarios before implementing the solution.
+
+The implementation must follow OWASP authentication recommendations, Python PEP 8 standards, secure coding principles, and modern password-storage practices.
+
+1. System Architecture
+
+Design the authentication system using separate components:
+
+Input validation module.
+Authentication service.
+Password verification module.
+Database repository.
+Rate-limiting service.
+Error-handling module.
+Session management module.
+Logging and auditing module.
+
+Requirements:
+
+Apply separation of concerns.
+Use dependency injection for database and rate-limiting services.
+Avoid hardcoding database credentials, encryption keys, secrets, and configuration.
+Use environment variables or a secure secrets manager.
+Avoid unnecessary global variables.
+Make the components independently testable.
+Do not put database queries directly inside input-validation functions.
+2. Function Definition and Type Safety
+
+Create a function with an interface similar to:
+
+validate_login(email: str, password: str, ...) -> AuthResult
+
+Requirements:
+
+Use Python type hints.
+Define a structured response using a dataclass or another suitable typed structure.
+Use descriptive variable names.
+Document parameters, return values, exceptions, and security considerations.
+Validate input types at runtime where necessary.
+Reject unexpected input types safely.
+3. Email Input Validation
+
+Implement comprehensive email validation.
+
+Validate:
+
+Missing email.
+None values.
+Empty strings.
+Whitespace-only values.
+Invalid email syntax.
+Malformed domain names.
+Excessively long email addresses.
+Unsupported input types.
+Unexpected Unicode characters and normalization edge cases.
+
+Additional requirements:
+
+Use a maintained email validation library where appropriate instead of relying exclusively on a complex regex.
+Apply a reasonable maximum email length.
+Normalize the email domain consistently.
+Do not automatically modify the local part in ways that could change account identity.
+Use the same normalization strategy during registration and login.
+Do not assume a syntactically valid email address belongs to an existing user.
+
+Return safe validation errors without exposing internal information.
+
+4. Password Input Validation
+
+Validate:
+
+Missing password.
+None values.
+Empty password.
+Whitespace-only password.
+Unexpected input types.
+Passwords exceeding the supported bcrypt input length.
+Unicode and encoding edge cases.
+Invalid or malformed password input.
+
+Important rules:
+
+Never silently truncate passwords.
+Never automatically strip whitespace from passwords.
+Never log passwords.
+Never include passwords in exception messages.
+Handle bcrypt's 72-byte input limitation explicitly.
+Do not impose new password-strength requirements during ordinary login if the account was previously registered under a different password policy.
+
+Password strength requirements must primarily be enforced during registration and password changes.
+
+5. Secure Password Storage and Verification
+
+Use the bcrypt Python library.
+
+Requirements:
+
+Use bcrypt's built-in salt generation.
+Use a configurable work factor, initially set to 12.
+Benchmark the selected work factor on the target deployment hardware.
+Generate password hashes during registration or password changes.
+Retrieve the existing password hash during login.
+Verify submitted passwords using bcrypt.checkpw().
+Never compare independently generated bcrypt hashes directly.
+Never store plaintext passwords.
+Never log password hashes.
+Handle malformed or missing stored hashes safely.
+Consider future password-hash upgrades when users authenticate successfully.
+
+Important: bcrypt accepts a maximum of 72 input bytes. Enforce this safely without truncation.
+
+Keep password hashing and password verification as separate functions.
+
+6. Authentication and Database Validation
+
+Create a database repository interface.
+
+Requirements:
+
+Retrieve users using normalized email addresses.
+Use parameterized SQL queries.
+Prevent SQL injection.
+Handle nonexistent users safely.
+Handle duplicate account records.
+Handle missing password hashes.
+Handle malformed database records.
+Handle database connection failures.
+Handle query timeouts.
+Handle unexpected database exceptions.
+Handle concurrent authentication requests safely.
+
+Do not confuse database failures with incorrect credentials.
+
+A database failure must never result in successful authentication.
+
+Do not expose database error messages to clients.
+
+Use generic authentication failure messages to prevent user enumeration.
+
+7. Timing Attack Protection
+
+Implement appropriate protections against timing-based user enumeration.
+
+Requirements:
+
+Use bcrypt verification rather than direct string comparison.
+Prepare a valid dummy password hash for unknown-user cases.
+Verify against the dummy hash when an account does not exist, where appropriate.
+Ensure dummy verification uses a comparable work factor.
+Avoid generating a new dummy hash for every login attempt.
+Handle malformed stored hashes without revealing account existence.
+Avoid unnecessary differences in externally observable responses.
+
+Do not claim that these measures guarantee perfect constant-time behavior. Explain their limitations.
+
+8. Rate Limiting and Brute-Force Protection
+
+Design rate limiting using a shared storage mechanism such as Redis.
+
+Implement:
+
+IP-based request limits.
+Account-based failed-login tracking.
+Combined account and IP protection.
+Temporary throttling.
+Progressive delays where appropriate.
+Atomic counter updates.
+Expiration of rate-limit counters.
+Protection against distributed brute-force attempts.
+Safe handling of concurrent login requests.
+
+Additional requirements:
+
+Avoid permanent account lockouts.
+Avoid allowing attackers to easily deny service by locking other users out.
+Do not trust arbitrary client-supplied IP addresses.
+Explain how trusted reverse proxies should be configured.
+Define behavior when Redis is unavailable.
+Do not silently disable rate limiting when its backend fails.
+Keep rate-limit responses generic enough to avoid revealing account existence.
+
+Document configurable limits and explain how they should be adjusted based on deployment traffic.
+
+9. Exception Handling
+
+Handle the following situations explicitly:
+
+Missing email.
+Missing password.
+Invalid email format.
+Invalid input types.
+Password exceeding bcrypt's supported length.
+Incorrect password.
+Nonexistent account.
+Missing password hash.
+Malformed password hash.
+Bcrypt exceptions.
+Database connection failures.
+Database query failures.
+Redis connection failures.
+Rate-limit violations.
+Unexpected internal exceptions.
+Session creation failures.
+
+Requirements:
+
+Use specific exception handling.
+Avoid unnecessary broad exception handling.
+Never expose stack traces to clients.
+Do not reveal database details.
+Log internal errors securely.
+Never log passwords, password hashes, access tokens, or session identifiers.
+Return safe, consistent error responses.
+10. Session and Authentication Security
+
+After successful authentication:
+
+Create a secure session or delegate token issuance to a dedicated authentication component.
+Prevent session fixation.
+Regenerate session identifiers after authentication.
+Use secure cookie settings where cookie-based sessions are used:
+Secure.
+HttpOnly.
+Appropriate SameSite policy.
+Implement session expiration.
+Consider idle and absolute session timeouts.
+Implement logout and session invalidation.
+Include CSRF protection for cookie-based authentication.
+Require HTTPS for authentication traffic.
+Never expose session secrets in application responses or logs.
+
+Do not implement an insecure custom token-generation algorithm.
+
+11. Multi-Factor Authentication
+
+Design the architecture so MFA can be added.
+
+Consider:
+
+TOTP-based authentication.
+Recovery codes.
+Secure recovery-code storage.
+Verification attempt limits.
+Secure MFA enrollment and recovery.
+
+Do not treat MFA as a substitute for secure password verification.
+
+12. Return Values and API Responses
+
+Define a structured authentication response.
+
+For example, the response structure may contain:
+
+success: Boolean.
+status: Authentication status.
+message: Safe user-facing message.
+user_id: Optional identifier after successful authentication.
+error_code: Safe application-level error identifier.
+
+Requirements:
+
+Do not return passwords.
+Do not return password hashes.
+Do not return database details.
+Do not reveal whether an email address exists.
+Do not expose internal exception information.
+Keep external authentication failure responses consistent.
+Distinguish internal operational failures from invalid credentials in secure internal monitoring.
+13. Logging and Monitoring
+
+Implement security-conscious logging.
+
+Record:
+
+Authentication success and failure events.
+Rate-limit events.
+Database availability problems.
+Unexpected authentication exceptions.
+Session creation and invalidation events.
+Suspicious authentication patterns.
+
+Never record:
+
+Plaintext passwords.
+Password hashes.
+Access tokens.
+Refresh tokens.
+Session identifiers.
+Sensitive authentication secrets.
+
+Include audit logging and explain how monitoring can detect suspicious behavior.
+
+14. Code Quality and Maintainability
+
+Follow these standards:
+
+Python PEP 8.
+Type hints.
+Comprehensive docstrings.
+Descriptive variable names.
+Modular architecture.
+Reusable components.
+Appropriate classes and functions.
+No unnecessary code duplication.
+No hardcoded secrets.
+Configuration through environment variables.
+Clear separation between business logic and infrastructure.
+
+Use Python's logging module instead of print statements.
+
+15. Testing Requirements
+
+Create comprehensive automated tests using pytest.
+
+Include positive, negative, boundary, and failure scenarios.
+
+A. Email tests
+Valid email.
+Invalid email.
+Empty email.
+None email.
+Whitespace-only email.
+Excessively long email.
+Unicode edge cases.
+B. Password tests
+Correct password.
+Incorrect password.
+Empty password.
+None password.
+Non-string password.
+Password exceeding 72 UTF-8 bytes.
+Unicode password.
+Password containing spaces.
+Malformed stored hash.
+C. Authentication tests
+Existing user with correct password.
+Existing user with incorrect password.
+Nonexistent user.
+Missing password hash.
+Duplicate user records.
+Database unavailable.
+Database query timeout.
+Unexpected database exception.
+D. Rate-limiting tests
+Normal login attempts.
+Repeated failed attempts.
+IP-based throttling.
+Account-based throttling.
+Multiple IP addresses targeting one account.
+Concurrent login attempts.
+Redis unavailable.
+Rate-limit expiration.
+E. Security tests
+User enumeration resistance.
+Timing behavior for unknown accounts.
+SQL injection attempts.
+Sensitive-data leakage.
+Session fixation prevention.
+Secure cookie configuration.
+CSRF protection where applicable.
+Authentication bypass attempts.
+Malformed request handling.
+F. Integration tests
+
+Test the complete authentication flow using a test database and an appropriate Redis test instance or controlled test double.
+
+Ensure that tests do not use real user credentials or production secrets.
+
+16. Dependencies and Configuration
+
+Explain the required dependencies.
+
+Consider:
+
+bcrypt.
+pytest.
+A maintained email-validation library.
+redis.
+A database driver appropriate for the chosen database.
+A web framework only if an HTTP API is included.
+
+Provide:
+
+Installation commands.
+Compatible dependency versions.
+Environment-variable examples.
+Database schema.
+Redis configuration.
+Configuration validation.
+Development and production setup instructions.
+
+Do not invent dependency APIs. Use documented APIs compatible with the selected versions.
+
+17. Expected Output Format
+
+Generate the solution in the following order:
+
+Security architecture overview.
+Potential vulnerabilities and how they are addressed.
+Project folder structure.
+Dependencies and installation instructions.
+Environment configuration.
+Database schema.
+Input validation implementation.
+Password hashing and verification implementation.
+Database repository implementation.
+Rate-limiting implementation.
+Main validate_login implementation.
+Session management implementation.
+Exception-handling implementation.
+Logging implementation.
+Example usage.
+Example successful and unsuccessful responses.
+Comprehensive pytest test suite.
+Security explanation.
+Production deployment checklist.
+Known limitations and future improvements.
+18. Mandatory Self-Review Before Finalizing
+
+Before presenting the final code, perform a security review.
+
+Check the following:
+
+Can an attacker bypass email validation?
+Can a password be silently truncated?
+Is password verification implemented correctly?
+Can the system reveal whether an account exists?
+Can attackers bypass rate limits by changing IP addresses?
+Can concurrent requests bypass rate-limit counters?
+Can database failures accidentally authenticate a user?
+Can Redis failures disable brute-force protection?
+Can SQL injection occur?
+Can passwords or hashes appear in logs?
+Can session fixation occur?
+Can malformed database records crash the authentication service?
+Can unexpected exceptions leak internal information?
+Can an attacker cause permanent account lockouts?
+Are all important edge cases covered by automated tests?
+
+For every identified weakness:
+
+Explain the vulnerability.
+Explain the potential impact.
+Implement an appropriate mitigation.
+Add a test verifying the mitigation.
+
+Do not claim the implementation is completely secure or automatically production-ready without a proper deployment review.
+
+Final objective: Deliver a secure, modular, maintainable Python authentication implementation that correctly validates login credentials, protects passwords, resists brute-force attacks, handles failures safely, and can be independently tested and reviewed.
